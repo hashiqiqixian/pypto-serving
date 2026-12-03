@@ -121,3 +121,4 @@ nav:
       - Weight Staging: developer-guide/weight-staging.md
       - JIT Cache: developer-guide/jit-cache.md
       - DeepSeek V4.1 Entry: developer-guide/deepseek-v41-entry.md
+      - DeepSeek V4.1 Prefill Input Packing: developer-guide/v41-prefill-input-packing.md
