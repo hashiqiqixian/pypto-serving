@@ -2519,11 +2519,22 @@ class PrefillMetadataResources:
         if embeddings.shape[-1] != self.full_hidden_size:
             raise ValueError("full prefill embedding width disagrees with the checkpoint")
         counts = self.stage(step)
-        packed = prepare_segment_inputs(embeddings, step, self.topology)
         f = self.fields
-        f["full_embedding"].zero_()
-        active = packed.row_indices >= 0
-        f["full_embedding"][active] = embeddings[packed.row_indices[active]]
+        target = f["full_embedding"]
+        cursors = [0] * self.topology.world
+        source = 0
+        for request in step.requests:
+            rank = request.partition
+            count = len(request.token_ids)
+            start = cursors[rank]
+            end = start + count
+            target[rank, start:end].copy_(embeddings[source:source + count])
+            cursors[rank] = end
+            source += count
+        if tuple(cursors) != tuple(counts) or source != len(embeddings):
+            raise ValueError("prefill embeddings do not match staged request rows")
+        for rank, count in enumerate(cursors):
+            target[rank, count:].zero_()
         f["full_embedding_ids"].copy_(
             torch.arange(self.topology.capacity, dtype=torch.int64).expand(self.topology.world, -1))
         f["full_initial_pre"].zero_()
